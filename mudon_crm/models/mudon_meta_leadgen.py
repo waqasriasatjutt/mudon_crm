@@ -44,6 +44,11 @@ GRAPH = "https://graph.facebook.com"
 # recovered, not somebody who just pressed submit.
 STALE_LEAD_HOURS = 48
 
+# Words in a form's name that mark it as a Turkey campaign. Anything else on
+# these pages is a Dubai campaign (all four pages are "Mudon Global Dubai").
+TURKEY_FORM_WORDS = ("turkey", "türkiye", "turkiye", "istanbul", "trabzon",
+                     "تركيا", "اسطنبول", "طرابزون")
+
 # Field names Meta uses for its built-in questions. Anything not in here is
 # a custom question and is preserved verbatim in the lead's notes, so an
 # answer is never silently dropped just because we did not anticipate it.
@@ -264,11 +269,93 @@ class MudonMetaLeadgenEvent(models.Model):
         applies.
         """
         Form = self.env["mudon.meta.lead.form"].sudo()
+        try:
+            self._mudon_discover_forms()
+        except Exception as exc:          # discovery must never stop the poll
+            _logger.warning("mudon_crm: Meta form discovery failed: %s", exc)
         forms = Form.search([], limit=limit_forms or None)
         found = self._mudon_poll_forms(forms)
         if found:
             self._mudon_cron_process_leadgen(limit=max(found + 10, 50))
         return found
+
+    @api.model
+    def _mudon_graph_get(self, path, params):
+        import urllib.parse
+        import urllib.request
+        version = self.env["ir.config_parameter"].sudo().get_param(
+            "mudon_crm.wa_api_version", "v21.0") or "v21.0"
+        url = "%s/%s/%s?%s" % (GRAPH, version, path,
+                               urllib.parse.urlencode(params))
+        with urllib.request.urlopen(url, timeout=30) as resp:
+            return json.loads(resp.read().decode())
+
+    @api.model
+    def _mudon_discover_forms(self):
+        """Map every new instant form on the connected pages, by itself.
+
+        Without this, a new campaign's form had to be added by hand under
+        Meta Lead Forms before a single lead from it reached the CRM, and
+        nobody is told when a new form goes live. Forms already known are
+        left alone, including archived ones: archiving a finished campaign
+        is a decision the client made and must stick.
+
+        The pipeline comes from the form's name first (a Turkey campaign
+        says so), then from the forms already mapped on the same page, and
+        falls back to Dubai, which is what all the connected pages are.
+        Returns how many forms were added.
+        """
+        ICP = self.env["ir.config_parameter"].sudo()
+        if ICP.get_param("mudon_crm.meta_auto_map_forms", "1") in ("0", "False", "false"):
+            return 0
+        token = ICP.get_param("mudon_crm.meta_page_token", "")
+        if not token:
+            return 0
+        Form = self.env["mudon.meta.lead.form"].sudo().with_context(
+            active_test=False)
+        team_tr = self.env.ref("mudon_crm.mudon_team_turkey", raise_if_not_found=False)
+        team_uae = self.env.ref("mudon_crm.mudon_team_uae", raise_if_not_found=False)
+        known = set(Form.search([]).mapped("form_id"))
+        pages = self._mudon_graph_get(
+            "me/accounts", {"access_token": token, "fields": "id,name,access_token",
+                            "limit": 100}).get("data") or []
+        added = 0
+        for page in pages:
+            page_token = page.get("access_token") or token
+            forms = self._mudon_graph_get(
+                "%s/leadgen_forms" % page["id"],
+                {"access_token": page_token, "fields": "id,name,status",
+                 "limit": 100}).get("data") or []
+            on_page = Form.search([("page_id", "=", page["id"])])
+            for meta_form in forms:
+                fid = str(meta_form.get("id") or "")
+                if not fid or fid in known or meta_form.get("status") != "ACTIVE":
+                    continue
+                name = meta_form.get("name") or fid
+                low = name.lower()
+                if team_tr and any(w in low for w in TURKEY_FORM_WORDS):
+                    team = team_tr
+                elif on_page:
+                    team = max(on_page.mapped("team_id"),
+                               key=lambda t: len(on_page.filtered(lambda f: f.team_id == t)))
+                else:
+                    team = team_uae
+                if not team:
+                    continue
+                source = (on_page.filtered(lambda f: f.team_id == team)[:1].source_id
+                          or Form.search([("team_id", "=", team.id),
+                                          ("source_id", "!=", False)], limit=1).source_id)
+                Form.create({
+                    "name": name, "form_id": fid, "page_id": page["id"],
+                    "team_id": team.id,
+                    "source_id": source.id if source else False,
+                })
+                known.add(fid)
+                added += 1
+                _logger.info(
+                    "mudon_crm: new Meta form %s (%s) on page %s mapped to %s",
+                    fid, name, page.get("name"), team.name)
+        return added
 
     @api.model
     def _mudon_poll_forms(self, forms, max_pages=20):

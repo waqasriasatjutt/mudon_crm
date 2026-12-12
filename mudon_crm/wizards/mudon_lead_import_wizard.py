@@ -50,7 +50,7 @@ COLUMNS = [
     ("service", "Service"),
     ("city", "City"),
     ("priority", "Priority"),
-    ("expected revenue", "Expected Revenue"),
+    ("property budget", "Property Budget"),
     ("source", "Source"),
     ("nationality", "Nationality"),
     ("living in", "Living In"),
@@ -67,6 +67,9 @@ COLUMNS = [
 # hand. The value goes to the same field either way, so an older file keeps
 # working instead of failing with "does not look like the template headers".
 COLUMN_ALIASES = {
+    # Older templates and the client's own sheets still say Expected Revenue.
+    "expected revenue": "property budget",
+    "budget": "property budget",
     "requirements": "other specifications",
     "other specification": "other specifications",
     "specifications": "other specifications",
@@ -127,7 +130,7 @@ class MudonLeadImportWizard(models.TransientModel):
             "Email": "ahmed@example.com",
             "Phone": "+971 50 123 4567",
             "Priority": "Urgent",
-            "Expected Revenue": 1500000,
+            "Property Budget": 1500000,
             "In Turkey Now": "No",
             "No. of Beds": 3,
             "Expected Visit Date": "2026-09-15",
@@ -500,9 +503,9 @@ class MudonLeadImportWizard(models.TransientModel):
                     errors.append(_("Priority \"%s\" should be Urgent or "
                                     "Normal.") % priority)
 
-            revenue, err = self._to_number(cell(row, "expected revenue"))
+            revenue, err = self._to_number(cell(row, "property budget"))
             if err:
-                errors.append(_("Expected Revenue: %s") % err)
+                errors.append(_("Property Budget: %s") % err)
             elif revenue:
                 vals["expected_revenue"] = revenue
 

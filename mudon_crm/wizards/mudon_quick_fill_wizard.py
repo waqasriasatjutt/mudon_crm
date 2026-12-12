@@ -52,7 +52,7 @@ class MudonQuickFillWizard(models.TransientModel):
     # against the company currency showed the wrong symbol on one of the
     # two pipelines whichever way the company was set up.
     expected_revenue = fields.Monetary(
-        string="Expected Revenue",
+        string="Property Budget",
         currency_field="mudon_budget_currency_id",
     )
     mudon_budget_currency_id = fields.Many2one(
@@ -180,7 +180,7 @@ class MudonQuickFillWizard(models.TransientModel):
                 "mudon_service_id": _("Service"),
                 "mudon_city_id": _("City"),
                 "mudon_priority": _("Priority"),
-                "expected_revenue": _("Expected Revenue"),
+                "expected_revenue": _("Property Budget"),
                 "mudon_visit_date": _("Expected Visit Date"),
                 # Won-stage plain fields, open to any agent.
                 "mudon_developer_id": _("Developer"),
