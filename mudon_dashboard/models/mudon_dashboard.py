@@ -348,7 +348,6 @@ class MudonDashboard(models.TransientModel):
 
     # ── main entry point ────────────────────────────────────────────────
     @api.model
-    @api.model
     def _mudon_scope_to_user(self, domain):
         """Limit a dashboard's figures to the leads the CURRENT user may see.
 
@@ -367,6 +366,7 @@ class MudonDashboard(models.TransientModel):
         ids = self.env["crm.lead"].search(domain).ids
         return [("id", "in", ids)]
 
+    @api.model
     def get_management_data(self, pipeline="all", period="this_month",
                             basis="pipeline", filters=None):
         Lead = self.env["crm.lead"].sudo()
@@ -640,6 +640,7 @@ class MudonDashboard(models.TransientModel):
             "You do not have access to financial data. Ask an administrator "
             "for Financial Data Access if you need it."))
 
+    @api.model
     def get_financial_data(self, pipeline="all", period="this_month",
                            basis="won", source="crm", filters=None):
         """Won / Invoiced / Collected / Unbilled + breakdowns + trend.
