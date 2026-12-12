@@ -2713,6 +2713,16 @@ class CrmLead(models.Model):
     # without a code deploy. The defaults match the original spec exactly,
     # so behaviour is unchanged until someone edits a value.
     @api.model
+    def _mudon_timer_on(self, key):
+        """On/off switch for one reminder, from Settings (comment 10).
+
+        Unset means ON, so upgrading changes nothing until someone
+        switches a reminder off. Only an explicit "0" turns it off.
+        """
+        return self.env["ir.config_parameter"].sudo().get_param(
+            "mudon_crm.on_%s" % key, "1") != "0"
+
+    @api.model
     def _mudon_timer(self, key, default):
         """One notification timer from Settings, guarded.
 
@@ -2740,6 +2750,8 @@ class CrmLead(models.Model):
     @api.model
     def _mudon_cron_sla_30min(self):
         """Stage 1 — first reminder if no agent contact (default 30 min)."""
+        if not self._mudon_timer_on("new_lead_first"):
+            return 0
         threshold = fields.Datetime.now() - timedelta(
             minutes=self._mudon_timer("sla_new_lead_first", 30))
         leads = self.search([
@@ -2757,6 +2769,8 @@ class CrmLead(models.Model):
     @api.model
     def _mudon_cron_sla_1hour(self):
         """Stage 1 — escalation to agent + manager (default 60 min)."""
+        if not self._mudon_timer_on("new_lead_escalate"):
+            return 0
         threshold = fields.Datetime.now() - timedelta(
             minutes=self._mudon_timer("sla_new_lead_escalate", 60))
         leads = self.search([
@@ -2776,6 +2790,8 @@ class CrmLead(models.Model):
     @api.model
     def _mudon_cron_qualified_30min(self):
         """Stage 2 — first reminder if no contact (default 30 min)."""
+        if not self._mudon_timer_on("qualified_first"):
+            return 0
         threshold = fields.Datetime.now() - timedelta(
             minutes=self._mudon_timer("sla_qualified_first", 30))
         leads = self.search([
@@ -2792,6 +2808,8 @@ class CrmLead(models.Model):
     @api.model
     def _mudon_cron_qualified_2hour(self):
         """Stage 2 — escalation to the manager (default 120 min)."""
+        if not self._mudon_timer_on("qualified_escalate"):
+            return 0
         threshold = fields.Datetime.now() - timedelta(
             minutes=self._mudon_timer("sla_qualified_escalate", 120))
         leads = self.search([
@@ -2811,6 +2829,8 @@ class CrmLead(models.Model):
     def _mudon_cron_offer_3hour(self):
         """Stage 3 — 3hr after each offer was sent → 'contact for
         feedback' to the agent. Only fires once per offer increment."""
+        if not self._mudon_timer_on("offer_followup"):
+            return 0
         threshold = fields.Datetime.now() - timedelta(
             hours=self._mudon_timer("sla_offer_followup", 3))
         leads = self.search([
@@ -2830,6 +2850,8 @@ class CrmLead(models.Model):
     @api.model
     def _mudon_cron_offer_evd_15days_before(self):
         """Stage 3 — 15 days BEFORE the expected visit date."""
+        if not self._mudon_timer_on("visit_notice"):
+            return 0
         target = fields.Date.today() + timedelta(
             days=self._mudon_timer("sla_visit_notice", 15))
         leads = self.search([
@@ -2843,6 +2865,8 @@ class CrmLead(models.Model):
     @api.model
     def _mudon_cron_offer_periodic_15days(self):
         """Stage 3 — every 15 days while (EVD − today) > 15."""
+        if not self._mudon_timer_on("stay_in_touch"):
+            return 0
         today = fields.Date.today()
         cadence = self._mudon_timer("sla_stay_in_touch", 15)
         leads = self.search([
@@ -2863,6 +2887,8 @@ class CrmLead(models.Model):
     def _mudon_cron_offer_3rd_survey(self):
         """Stage 3 — after 3rd offer sent, send the structured client
         survey from the Company WA number. One-shot per lead."""
+        if not self._mudon_timer_on("survey"):
+            return 0
         leads = self.search([
             ("mudon_offer_counter", ">=",
              self._mudon_timer("survey_after_offer", 3)),
@@ -2877,6 +2903,8 @@ class CrmLead(models.Model):
     @api.model
     def _mudon_cron_meeting_reminders(self):
         """Stage 4 — T-3 / T-2 / T-1 day meeting reminders."""
+        if not self._mudon_timer_on("meeting"):
+            return 0
         today = fields.Date.today()
         fired = 0
         # Which days-before to remind on is configurable (comment 6); the

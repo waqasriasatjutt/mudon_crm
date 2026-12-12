@@ -1,4 +1,11 @@
-from odoo import fields, models
+from odoo import api, fields, models
+
+# Reminder on/off switches (client comment 10: "timer on/off screen").
+MUDON_TIMER_SWITCHES = (
+    "new_lead_first", "new_lead_escalate", "qualified_first",
+    "qualified_escalate", "offer_followup", "visit_notice",
+    "stay_in_touch", "survey", "meeting",
+)
 
 
 class ResConfigSettings(models.TransientModel):
@@ -170,3 +177,27 @@ class ResConfigSettings(models.TransientModel):
         help="Comma-separated list of days-before-meeting to remind the "
              "agent. Spec: 3,2,1.",
     )
+
+    mudon_on_new_lead_first = fields.Boolean(string="On", default=True)
+    mudon_on_new_lead_escalate = fields.Boolean(string="On", default=True)
+    mudon_on_qualified_first = fields.Boolean(string="On", default=True)
+    mudon_on_qualified_escalate = fields.Boolean(string="On", default=True)
+    mudon_on_offer_followup = fields.Boolean(string="On", default=True)
+    mudon_on_visit_notice = fields.Boolean(string="On", default=True)
+    mudon_on_stay_in_touch = fields.Boolean(string="On", default=True)
+    mudon_on_survey = fields.Boolean(string="On", default=True)
+    mudon_on_meeting = fields.Boolean(string="On", default=True)
+
+    @api.model
+    def get_values(self):
+        res = super().get_values()
+        ICP = self.env["ir.config_parameter"].sudo()
+        for k in MUDON_TIMER_SWITCHES:
+            res["mudon_on_%s" % k] = ICP.get_param("mudon_crm.on_%s" % k, "1") != "0"
+        return res
+
+    def set_values(self):
+        super().set_values()
+        ICP = self.env["ir.config_parameter"].sudo()
+        for k in MUDON_TIMER_SWITCHES:
+            ICP.set_param("mudon_crm.on_%s" % k, "1" if self["mudon_on_%s" % k] else "0")
