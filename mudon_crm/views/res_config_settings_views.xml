@@ -97,48 +97,48 @@
                            name="mudon_timer_setting_container">
                         <setting string="New Lead — remind the agent after"
                                  help="Minutes after a new lead arrives before the assigned agent is reminded on WhatsApp that the client has not been contacted. Use the switch to turn it off.">
-                            <field name="mudon_on_new_lead_first" widget="boolean_toggle" nolabel="1"/>
                             <field name="mudon_sla_new_lead_first" invisible="not mudon_on_new_lead_first"/> <span invisible="not mudon_on_new_lead_first">minutes</span><span invisible="mudon_on_new_lead_first" class="text-muted">Off</span>
+                            <div class="mt-1"><field name="mudon_on_new_lead_first" widget="boolean_toggle" nolabel="1" class="d-inline-block w-auto"/> <span>On / Off</span></div>
                         </setting>
                         <setting string="New Lead — tell the manager after"
                                  help="Minutes before that reminder also goes to the agent's manager.">
-                            <field name="mudon_on_new_lead_escalate" widget="boolean_toggle" nolabel="1"/>
                             <field name="mudon_sla_new_lead_escalate" invisible="not mudon_on_new_lead_escalate"/> <span invisible="not mudon_on_new_lead_escalate">minutes</span><span invisible="mudon_on_new_lead_escalate" class="text-muted">Off</span>
+                            <div class="mt-1"><field name="mudon_on_new_lead_escalate" widget="boolean_toggle" nolabel="1" class="d-inline-block w-auto"/> <span>On / Off</span></div>
                         </setting>
                         <setting string="Qualified — remind the agent after"
                                  help="Minutes a card may sit on Qualified without contact before the agent is reminded.">
-                            <field name="mudon_on_qualified_first" widget="boolean_toggle" nolabel="1"/>
                             <field name="mudon_sla_qualified_first" invisible="not mudon_on_qualified_first"/> <span invisible="not mudon_on_qualified_first">minutes</span><span invisible="mudon_on_qualified_first" class="text-muted">Off</span>
+                            <div class="mt-1"><field name="mudon_on_qualified_first" widget="boolean_toggle" nolabel="1" class="d-inline-block w-auto"/> <span>On / Off</span></div>
                         </setting>
                         <setting string="Qualified — tell the manager after"
                                  help="Minutes on Qualified without contact before the manager is copied in.">
-                            <field name="mudon_on_qualified_escalate" widget="boolean_toggle" nolabel="1"/>
                             <field name="mudon_sla_qualified_escalate" invisible="not mudon_on_qualified_escalate"/> <span invisible="not mudon_on_qualified_escalate">minutes</span><span invisible="mudon_on_qualified_escalate" class="text-muted">Off</span>
+                            <div class="mt-1"><field name="mudon_on_qualified_escalate" widget="boolean_toggle" nolabel="1" class="d-inline-block w-auto"/> <span>On / Off</span></div>
                         </setting>
                         <setting string="Offer Sent — chase feedback after"
                                  help="Hours after each offer is sent before the agent is reminded to chase the client for an answer.">
-                            <field name="mudon_on_offer_followup" widget="boolean_toggle" nolabel="1"/>
                             <field name="mudon_sla_offer_followup" invisible="not mudon_on_offer_followup"/> <span invisible="not mudon_on_offer_followup">hours</span><span invisible="mudon_on_offer_followup" class="text-muted">Off</span>
+                            <div class="mt-1"><field name="mudon_on_offer_followup" widget="boolean_toggle" nolabel="1" class="d-inline-block w-auto"/> <span>On / Off</span></div>
                         </setting>
                         <setting string="Confirm the visit this long before"
                                  help="Days before the Expected Visit Date that the agent is asked to confirm the visit with the client.">
-                            <field name="mudon_on_visit_notice" widget="boolean_toggle" nolabel="1"/>
                             <field name="mudon_sla_visit_notice" invisible="not mudon_on_visit_notice"/> <span invisible="not mudon_on_visit_notice">days</span><span invisible="mudon_on_visit_notice" class="text-muted">Off</span>
+                            <div class="mt-1"><field name="mudon_on_visit_notice" widget="boolean_toggle" nolabel="1" class="d-inline-block w-auto"/> <span>On / Off</span></div>
                         </setting>
                         <setting string="Stay-in-touch nudge every"
                                  help="How often to nudge the agent while the visit is still far off, so leads do not go cold.">
-                            <field name="mudon_on_stay_in_touch" widget="boolean_toggle" nolabel="1"/>
                             <field name="mudon_sla_stay_in_touch" invisible="not mudon_on_stay_in_touch"/> <span invisible="not mudon_on_stay_in_touch">days</span><span invisible="mudon_on_stay_in_touch" class="text-muted">Off</span>
+                            <div class="mt-1"><field name="mudon_on_stay_in_touch" widget="boolean_toggle" nolabel="1" class="d-inline-block w-auto"/> <span>On / Off</span></div>
                         </setting>
                         <setting string="Send the client survey after"
                                  help="Number of offers after which the company number sends the client the survey asking whether any suited them.">
-                            <field name="mudon_on_survey" widget="boolean_toggle" nolabel="1"/>
                             <field name="mudon_survey_after_offer" invisible="not mudon_on_survey"/> <span invisible="not mudon_on_survey">offers</span><span invisible="mudon_on_survey" class="text-muted">Off</span>
+                            <div class="mt-1"><field name="mudon_on_survey" widget="boolean_toggle" nolabel="1" class="d-inline-block w-auto"/> <span>On / Off</span></div>
                         </setting>
                         <setting string="Meeting reminders, days before"
                                  help="Days before the Expected Visit Date that the agent is reminded of the meeting, separated by commas. 3,2,1 sends three reminders.">
-                            <field name="mudon_on_meeting" widget="boolean_toggle" nolabel="1"/>
                             <field name="mudon_meeting_reminder_days" invisible="not mudon_on_meeting"/><span invisible="mudon_on_meeting" class="text-muted">Off</span>
+                            <div class="mt-1"><field name="mudon_on_meeting" widget="boolean_toggle" nolabel="1" class="d-inline-block w-auto"/> <span>On / Off</span></div>
                         </setting>
                     </block>
                 </app>
