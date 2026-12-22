@@ -1948,6 +1948,9 @@ class CrmLead(models.Model):
             vals["phone"] = answers["phone_number"]
         if mapping.source_id:
             vals["mudon_source_id"] = mapping.source_id.id
+        if mapping.city_id:
+            # The form's city sends the lead to that city's branch agents.
+            vals["mudon_city_id"] = mapping.city_id.id
 
         # Everything the form asked that is not a built-in question.
         extras = ["%s: %s" % (k.replace("_", " ").title(), v)

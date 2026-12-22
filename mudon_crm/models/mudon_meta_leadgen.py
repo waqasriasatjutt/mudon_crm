@@ -44,10 +44,20 @@ GRAPH = "https://graph.facebook.com"
 # recovered, not somebody who just pressed submit.
 STALE_LEAD_HOURS = 48
 
-# Words in a form's name that mark it as a Turkey campaign. Anything else on
-# these pages is a Dubai campaign (all four pages are "Mudon Global Dubai").
-TURKEY_FORM_WORDS = ("turkey", "türkiye", "turkiye", "istanbul", "trabzon",
-                     "تركيا", "اسطنبول", "طرابزون")
+# Words that mark a Turkey campaign, in a page name or a form name.
+# "turkish" covers the "Turkish nationality / Turkish Citizenship" forms;
+# "تركي" covers تركيا and التركية. Plain "türk" is left out on purpose: the
+# Dubai page "Mudon Global Dubai - Türkçe" is a Dubai page written in Turkish.
+TURKEY_FORM_WORDS = ("turkey", "türkiye", "turkiye", "turkish", "istanbul",
+                     "trabzon", "تركي", "اسطنبول", "إسطنبول", "طرابزون")
+# Words in a page name that make it a Dubai page.
+DUBAI_PAGE_WORDS = ("dubai", "دبي", "uae", "emirates", "الإمارات")
+# A Turkey form goes to this city's branch unless its name names another.
+TURKEY_CITY_WORDS = (
+    ("trabzon", ("trabzon", "طرابزون")),
+    ("istanbul", ("istanbul", "اسطنبول", "إسطنبول")),
+)
+TURKEY_DEFAULT_CITY = "istanbul"
 
 # Field names Meta uses for its built-in questions. Anything not in here is
 # a custom question and is preserved verbatim in the lead's notes, so an
@@ -92,6 +102,12 @@ class MudonMetaLeadForm(models.Model):
         "mudon.source", string="Lead source",
         help="Stamped on every lead from this form, so reporting can tell "
              "Meta leads from walk-ins.",
+    )
+    city_id = fields.Many2one(
+        "mudon.city", string="Property city",
+        help="Stamped on every lead from this form, so the lead goes to that "
+             "city's branch agents (Istanbul, Trabzon...). Set by itself for "
+             "Turkey forms. Leave empty to keep the pipeline's own rule.",
     )
     active = fields.Boolean(default=True)
     lead_count = fields.Integer(compute="_compute_lead_count", string="Leads")
@@ -291,6 +307,45 @@ class MudonMetaLeadgenEvent(models.Model):
             return json.loads(resp.read().decode())
 
     @api.model
+    def _mudon_classify_form(self, page_name, form_name, on_page=None):
+        """(team, city) for a new Meta form, with nobody choosing by hand.
+
+        1. A page whose name says Turkey (مُدن العقارية - تركيا) is a Turkey
+           page: every form on it is Turkey, whatever the form is called.
+        2. Otherwise the form's name decides: a Turkey word means Turkey.
+           This keeps a Turkey campaign run from a Dubai page working.
+        3. A page whose name says Dubai is Dubai; a page that says neither
+           follows the forms already mapped on it; the last resort is Dubai.
+
+        A Turkey form also gets its city (Trabzon if the form says so, else
+        Istanbul), so the lead goes to that branch's agents. Dubai forms get
+        no city: a city-less Dubai lead goes to the manager (client 09-16).
+        """
+        team_tr = self.env.ref("mudon_crm.mudon_team_turkey", raise_if_not_found=False)
+        team_uae = self.env.ref("mudon_crm.mudon_team_uae", raise_if_not_found=False)
+        page_low = (page_name or "").lower()
+        form_low = (form_name or "").lower()
+        page_dubai = any(w in page_low for w in DUBAI_PAGE_WORDS)
+        page_turkey = (not page_dubai
+                       and any(w in page_low for w in TURKEY_FORM_WORDS))
+        if page_turkey or any(w in form_low for w in TURKEY_FORM_WORDS):
+            team = team_tr
+        elif page_dubai:
+            team = team_uae
+        elif on_page:
+            team = max(on_page.mapped("team_id"),
+                       key=lambda t: len(on_page.filtered(lambda f: f.team_id == t)))
+        else:
+            team = team_uae
+        city = self.env["mudon.city"]
+        if team and team == team_tr:
+            key = next((k for k, words in TURKEY_CITY_WORDS
+                        if any(w in form_low for w in words)),
+                       TURKEY_DEFAULT_CITY)
+            city = city.sudo().search([("code", "=", key)], limit=1)
+        return team, city
+
+    @api.model
     def _mudon_discover_forms(self):
         """Map every new instant form on the connected pages, by itself.
 
@@ -300,9 +355,8 @@ class MudonMetaLeadgenEvent(models.Model):
         left alone, including archived ones: archiving a finished campaign
         is a decision the client made and must stick.
 
-        The pipeline comes from the form's name first (a Turkey campaign
-        says so), then from the forms already mapped on the same page, and
-        falls back to Dubai, which is what all the connected pages are.
+        Pipeline and city come from `_mudon_classify_form`: the page first
+        (every form on the Turkey page is Turkey), then the form's name.
         Returns how many forms were added.
         """
         ICP = self.env["ir.config_parameter"].sudo()
@@ -313,8 +367,6 @@ class MudonMetaLeadgenEvent(models.Model):
             return 0
         Form = self.env["mudon.meta.lead.form"].sudo().with_context(
             active_test=False)
-        team_tr = self.env.ref("mudon_crm.mudon_team_turkey", raise_if_not_found=False)
-        team_uae = self.env.ref("mudon_crm.mudon_team_uae", raise_if_not_found=False)
         known = set(Form.search([]).mapped("form_id"))
         pages = self._mudon_graph_get(
             "me/accounts", {"access_token": token, "fields": "id,name,access_token",
@@ -332,14 +384,8 @@ class MudonMetaLeadgenEvent(models.Model):
                 if not fid or fid in known or meta_form.get("status") != "ACTIVE":
                     continue
                 name = meta_form.get("name") or fid
-                low = name.lower()
-                if team_tr and any(w in low for w in TURKEY_FORM_WORDS):
-                    team = team_tr
-                elif on_page:
-                    team = max(on_page.mapped("team_id"),
-                               key=lambda t: len(on_page.filtered(lambda f: f.team_id == t)))
-                else:
-                    team = team_uae
+                team, city = self._mudon_classify_form(
+                    page.get("name") or "", name, on_page)
                 if not team:
                     continue
                 source = (on_page.filtered(lambda f: f.team_id == team)[:1].source_id
@@ -348,6 +394,7 @@ class MudonMetaLeadgenEvent(models.Model):
                 Form.create({
                     "name": name, "form_id": fid, "page_id": page["id"],
                     "team_id": team.id,
+                    "city_id": city.id if city else False,
                     "source_id": source.id if source else False,
                 })
                 known.add(fid)
