@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+import unicodedata
 from datetime import timedelta
 
 from markupsafe import Markup, escape
@@ -623,8 +624,28 @@ class CrmLead(models.Model):
                 continue
             rec.mudon_branch_id = Branch.search([
                 ("team_id", "=", rec.team_id.id),
-                ("city_key", "=", rec.mudon_city_id.code),
+                ("city_key", "in", self._mudon_city_branch_keys(rec.mudon_city_id)),
             ], limit=1)
+
+    # A city list imported later (08-23) holds a second "Dubai" with code
+    # DXB, "İstanbul" with IST, and so on. Matching on the code alone left
+    # every lead on those cities without a branch, so they all fell to the
+    # Sales Manager. The city's name is matched too, accents and spaces
+    # ignored.
+    MUDON_CITY_KEY_ALIASES = {"rasalkhaimah": "rak"}
+
+    @api.model
+    def _mudon_city_branch_keys(self, city):
+        keys = {city.code or "", (city.code or "").lower()}
+        for name in {city.name or "", city.with_context(lang="en_US").name or ""}:
+            flat = unicodedata.normalize("NFKD", name.lower())
+            flat = re.sub(r"[^a-z]", "", "".join(
+                ch for ch in flat if not unicodedata.combining(ch)))
+            if flat:
+                keys.add(flat)
+                keys.add(self.MUDON_CITY_KEY_ALIASES.get(flat, flat))
+        keys.discard("")
+        return list(keys)
 
     @api.depends("mudon_priority", "mudon_service_id.code", "mudon_pipeline_kind")
     def _compute_mudon_card_color_hint(self):
@@ -2025,8 +2046,8 @@ class CrmLead(models.Model):
         1. City maps to a branch  → round-robin INSIDE that branch only;
            an empty branch falls to the Sales Manager, never to other cities.
         2. City set but unmapped ("Other") → Sales Manager.
-        3. No city yet (a raw stage-1 enquiry): Dubai sends it to the manager
-           (client 09-16: "if no property city assigned, then assign to
+        3. No city yet (a raw stage-1 enquiry): Dubai round-robins it in the
+           Dubai branch (client 12-22, replacing 09-16's "assign to
            manager"); every other pipeline falls to phone country-code
            mapping, then team round-robin, then Sales Manager.
         """
@@ -2038,9 +2059,15 @@ class CrmLead(models.Model):
             return self._mudon_pick_sales_manager()
         # No property city.
         if self.mudon_pipeline_kind == "uae":
-            # Dubai routes strictly on the property city; a city-less lead
-            # goes to the manager to triage, not into round-robin.
-            return self._mudon_pick_sales_manager()
+            # Client 12-22: a Dubai lead with no city goes to the Dubai
+            # branch agents (round-robin), not to the manager. Only if that
+            # branch is missing or empty does it reach the Sales Manager.
+            dubai = self.env["mudon.branch"].sudo().search([
+                ("team_id", "=", self.team_id.id),
+                ("city_key", "=", "dubai"),
+            ], limit=1)
+            return ((dubai and dubai._pick_next_agent(exclude_lead_id=self.id))
+                    or self._mudon_pick_sales_manager())
         return (
             self._mudon_pick_by_country_code()
             or self._mudon_pick_round_robin()
