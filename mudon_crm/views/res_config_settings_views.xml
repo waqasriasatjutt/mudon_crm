@@ -95,6 +95,10 @@
                     -->
                     <block title="Automation timers"
                            name="mudon_timer_setting_container">
+                        <setting string="Welcome message to new clients"
+                                 help="WhatsApp greeting sent to the client the moment a new lead is created. Turn it off to stop all welcome messages to clients.">
+                            <div class="mt-1"><field name="mudon_on_client_greeting" widget="boolean_toggle" nolabel="1" class="d-inline-block w-auto"/> <span>On / Off</span></div>
+                        </setting>
                         <setting string="New Lead — remind the agent after"
                                  help="Minutes after a new lead arrives before the assigned agent is reminded on WhatsApp that the client has not been contacted. Use the switch to turn it off.">
                             <field name="mudon_sla_new_lead_first" invisible="not mudon_on_new_lead_first"/> <span invisible="not mudon_on_new_lead_first">minutes</span><span invisible="mudon_on_new_lead_first" class="text-muted">Off</span>

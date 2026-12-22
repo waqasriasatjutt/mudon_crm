@@ -2467,6 +2467,12 @@ class CrmLead(models.Model):
             if not lead:
                 msg.status = "failed_permanent"
                 continue
+            if (msg.template_key == "new_lead_greeting"
+                    and not lead._mudon_timer_on("client_greeting")):
+                # Welcome messages are switched off: do not re-send old ones.
+                msg.write({"status": "failed_permanent",
+                           "error": _("Welcome message switched off in Settings.")})
+                continue
             to_digits = (lead._mudon_phone_normalize(msg.to_number)
                          or "").lstrip("+")
             template = Template._mudon_for(msg.template_key)
@@ -2501,6 +2507,10 @@ class CrmLead(models.Model):
 
     def _mudon_send_client_greeting(self):
         self.ensure_one()
+        # Client 12-15: "we dont want to send to customer now any welcome
+        # message". Settings > Automation timers > Welcome message, On/Off.
+        if not self._mudon_timer_on("client_greeting"):
+            return
         if not self.phone:
             return
         body = Markup(

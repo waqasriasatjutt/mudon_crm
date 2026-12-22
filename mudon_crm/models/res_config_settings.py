@@ -4,7 +4,7 @@ from odoo import api, fields, models
 MUDON_TIMER_SWITCHES = (
     "new_lead_first", "new_lead_escalate", "qualified_first",
     "qualified_escalate", "offer_followup", "visit_notice",
-    "stay_in_touch", "survey", "meeting",
+    "stay_in_touch", "survey", "meeting", "client_greeting",
 )
 
 
@@ -187,6 +187,7 @@ class ResConfigSettings(models.TransientModel):
     mudon_on_stay_in_touch = fields.Boolean(string="On", default=True)
     mudon_on_survey = fields.Boolean(string="On", default=True)
     mudon_on_meeting = fields.Boolean(string="On", default=True)
+    mudon_on_client_greeting = fields.Boolean(string="On", default=True)
 
     @api.model
     def get_values(self):
