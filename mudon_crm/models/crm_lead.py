@@ -1935,6 +1935,10 @@ class CrmLead(models.Model):
     )
 
     @api.model
+    def _mudon_meta_standard(self):
+        return _MUDON_META_STANDARD
+
+    @api.model
     def _mudon_create_from_meta(self, answers, mapping, leadgen_id):
         """Create a New Lead from one Meta instant-form submission.
 
@@ -1948,7 +1952,11 @@ class CrmLead(models.Model):
             ("mudon_stage_kind", "=", "new_lead"),
         ], limit=1)
 
+        mapping._mudon_sync_questions(answers, _MUDON_META_STANDARD)
+        mapped, used = mapping._mudon_mapped_vals(answers)
+
         name = (answers.get("full_name")
+                or mapped.get("contact_name")
                 or " ".join(x for x in (answers.get("first_name"),
                                         answers.get("last_name")) if x).strip()
                 or answers.get("email")
@@ -1972,11 +1980,15 @@ class CrmLead(models.Model):
         if mapping.city_id:
             # The form's city sends the lead to that city's branch agents.
             vals["mudon_city_id"] = mapping.city_id.id
+        # Custom questions the client pointed at a field (Meta Forms >
+        # Questions). Built-in answers above win when both are present.
+        for fname, value in mapped.items():
+            vals.setdefault(fname, value)
 
         # Everything the form asked that is not a built-in question.
         extras = ["%s: %s" % (k.replace("_", " ").title(), v)
                   for k, v in answers.items()
-                  if k not in _MUDON_META_STANDARD and v]
+                  if k not in _MUDON_META_STANDARD and k not in used and v]
         if extras:
             vals["mudon_other_specs"] = "\n".join(extras)
 

@@ -60,6 +60,27 @@
                                    invisible="not last_poll_found"/>
                         </group>
                     </group>
+                    <notebook>
+                        <page string="Questions" name="questions">
+                            <p class="text-muted">
+                                Name, phone and email from Meta's built-in
+                                questions are filled automatically. Questions
+                                you typed yourself appear here after the first
+                                lead; choose the field each one goes to.
+                            </p>
+                            <field name="question_ids">
+                                <list editable="bottom" create="false">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="key"/>
+                                    <field name="sample"/>
+                                    <field name="target"/>
+                                </list>
+                            </field>
+                            <button name="action_mudon_apply_mapping" type="object"
+                                    string="Apply to leads already received"
+                                    class="btn-secondary"/>
+                        </page>
+                    </notebook>
                     <div class="alert alert-info mt-2" role="status">
                         Leads from this form are created in the
                         <b>New Lead</b> stage of the pipeline above, and are

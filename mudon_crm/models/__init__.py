@@ -24,5 +24,6 @@ from . import mudon_wa_template
 from . import res_config_settings
 from . import res_users
 from . import mudon_meta_leadgen
+from . import mudon_meta_question
 # crm.lead extension last so the relational fields can ref the masters above
 from . import crm_lead
